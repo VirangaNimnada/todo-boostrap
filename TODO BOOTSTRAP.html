@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bootstrap To-Do App</title>
+
+  <!-- Bootstrap & Font Awesome -->
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+
+  <style>
+    body {
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      min-height: 100vh;
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    .main-container {
+      background: white;
+      border-radius: 20px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+      margin-top: 3rem;
+      overflow: hidden;
+    }
+
+    .header {
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      color: white;
+      padding: 2rem;
+      text-align: center;
+    }
+
+    .header h1 {
+      font-weight: 700;
+    }
+
+    .task-input {
+      border-radius: 15px;
+      padding: 0.8rem 1rem;
+      font-size: 1.1rem;
+    }
+
+    .btn-primary {
+      border-radius: 15px;
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      border: none;
+      font-weight: 600;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px rgba(102, 126, 234, 0.3);
+    }
+
+    .task-item {
+      background: #fff;
+      border: 2px solid #f1f1f1;
+      border-radius: 15px;
+      padding: 1rem;
+      margin-bottom: 1rem;
+      transition: 0.3s ease;
+    }
+
+    .task-item:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.05);
+    }
+
+    .task-item.completed .task-text {
+      text-decoration: line-through;
+      color: gray;
+    }
+
+    .completed-badge {
+      background: #28a745;
+      color: white;
+      font-size: 0.8rem;
+      padding: 4px 10px;
+      border-radius: 20px;
+      margin-left: 8px;
+    }
+
+    .empty-state {
+      text-align: center;
+      color: #6c757d;
+      padding: 2rem;
+    }
+
+    .stats {
+      background: #f8f9fa;
+      padding: 1rem;
+      display: flex;
+      justify-content: space-around;
+    }
+
+    .stat-item {
+      text-align: center;
+    }
+
+    .stat-number {
+      font-size: 1.8rem;
+      font-weight: bold;
+      color: #667eea;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="row justify-content-center">
+      <div class="col-lg-8 col-md-10">
+        <div class="main-container">
+          <!-- Header -->
+          <div class="header">
+            <h1><i class="fas fa-tasks"></i> To-Do App</h1>
+            <p>Organize your tasks easily and stay productive</p>
+          </div>
+
+          <!-- Alerts -->
+          <div id="alertContainer" class="p-3"></div>
+
+          <!-- Task Input -->
+          <div class="p-4 border-bottom">
+            <form id="taskForm">
+              <div class="row g-3">
+                <div class="col-md-8">
+                  <input type="text" class="form-control task-input" id="taskInput" placeholder="Enter a new task..." required />
+                </div>
+                <div class="col-md-4">
+                  <button type="submit" class="btn btn-primary w-100">
+                    <i class="fas fa-plus"></i> <span id="formButtonText">Add Task</span>
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+
+          <!-- Tasks List -->
+          <div class="p-4" id="tasksSection">
+            <div id="tasksList"></div>
+            <div id="emptyState" class="empty-state">
+              <i class="fas fa-clipboard-list fa-3x mb-3"></i>
+              <h5>No tasks yet</h5>
+              <p>Add your first task to get started</p>
+            </div>
+          </div>
+
+          <!-- Stats -->
+          <div class="stats">
+            <div class="stat-item">
+              <div id="totalTasks" class="stat-number">0</div>
+              <div>Total</div>
+            </div>
+            <div class="stat-item">
+              <div id="completedTasks" class="stat-number">0</div>
+              <div>Completed</div>
+            </div>
+            <div class="stat-item">
+              <div id="pendingTasks" class="stat-number">0</div>
+              <div>Pending</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bootstrap Script -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/js/bootstrap.bundle.min.js"></script>
+
+  <script>
+    class TodoApp {
+      constructor() {
+        this.tasks = [];
+        this.editingId = null;
+        this.counter = 1;
+        this.init();
+      }
+
+      init() {
+        this.loadTasks();
+        this.bindEvents();
+        this.renderTasks();
+        this.updateStats();
+      }
+
+      bindEvents() {
+        document.getElementById("taskForm").addEventListener("submit", (e) => this.handleFormSubmit(e));
+      }
+
+      saveTasks() {
+        localStorage.setItem("tasks", JSON.stringify(this.tasks));
+        localStorage.setItem("taskCounter", this.counter);
+      }
+
+      loadTasks() {
+        const savedTasks = localStorage.getItem("tasks");
+        const savedCounter = localStorage.getItem("taskCounter");
+        this.tasks = savedTasks ? JSON.parse(savedTasks) : [];
+        this.counter = savedCounter ? parseInt(savedCounter) : 1;
+      }
+
+      showAlert(message, type = "success") {
+        const alertContainer = document.getElementById("alertContainer");
+        const alert = document.createElement("div");
+        alert.className = `alert alert-${type} alert-dismissible fade show`;
+        alert.innerHTML = `
+          <i class="fas fa-${type === "success" ? "check" : "exclamation"}-circle"></i>
+          ${message}
+          <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        `;
+        alertContainer.appendChild(alert);
+        setTimeout(() => alert.remove(), 4000);
+      }
+
+      handleFormSubmit(e) {
+        e.preventDefault();
+        const input = document.getElementById("taskInput");
+        const text = input.value.trim();
+
+        if (!text) {
+          this.showAlert("Please enter a task!", "warning");
+          return;
+        }
+
+        if (this.editingId) {
+          this.updateTask(this.editingId, text);
+        } else {
+          this.addTask(text);
+        }
+
+        input.value = "";
+        this.resetForm();
+      }
+
+      addTask(text) {
+        this.tasks.unshift({ id: this.counter++, text, completed: false });
+        this.saveTasks();
+        this.renderTasks();
+        this.updateStats();
+        this.showAlert("Task added successfully!", "success");
+      }
+
+      updateTask(id, text) {
+        const task = this.tasks.find((t) => t.id === id);
+        if (task) {
+          task.text = text;
+          this.saveTasks();
+          this.renderTasks();
+          this.showAlert("Task updated successfully!", "success");
+        }
+      }
+
+      deleteTask(id) {
+        if (confirm("Are you sure you want to delete this task?")) {
+          this.tasks = this.tasks.filter((t) => t.id !== id);
+          this.saveTasks();
+          this.renderTasks();
+          this.updateStats();
+          this.showAlert("Task deleted successfully!", "success");
+        }
+      }
+
+      toggleComplete(id) {
+        const task = this.tasks.find((t) => t.id === id);
+        if (task) {
+          task.completed = !task.completed;
+          this.saveTasks();
+          this.renderTasks();
+          this.updateStats();
+          this.showAlert(task.completed ? "Task marked as done!" : "Task marked as pending!", "success");
+        }
+      }
+
+      editTask(id) {
+        const task = this.tasks.find((t) => t.id === id);
+        if (task) {
+          document.getElementById("taskInput").value = task.text;
+          document.getElementById("formButtonText").textContent = "Update Task";
+          this.editingId = id;
+          this.showAlert("Edit the task and click Update Task.", "warning");
+        }
+      }
+
+      resetForm() {
+        this.editingId = null;
+        document.getElementById("formButtonText").textContent = "Add Task";
+      }
+
+      renderTasks() {
+        const list = document.getElementById("tasksList");
+        const empty = document.getElementById("emptyState");
+
+        if (this.tasks.length === 0) {
+          list.innerHTML = "";
+          empty.style.display = "block";
+          return;
+        }
+
+        empty.style.display = "none";
+
+        list.innerHTML = this.tasks.map(
+          (t) => `
+          <div class="task-item ${t.completed ? "completed" : ""}">
+            <div class="task-text">
+              ${t.text}
+              ${t.completed ? '<span class="completed-badge"><i class="fas fa-check"></i> Done</span>' : ""}
+            </div>
+            <div class="mt-2 d-flex gap-2 flex-wrap">
+              <button class="btn btn-success btn-sm" onclick="todoApp.toggleComplete(${t.id})">
+                <i class="fas fa-${t.completed ? "undo" : "check"}"></i> ${t.completed ? "Undo" : "Done"}
+              </button>
+              <button class="btn btn-warning btn-sm" onclick="todoApp.editTask(${t.id})" ${t.completed ? "disabled" : ""}>
+                <i class="fas fa-edit"></i> Edit
+              </button>
+              <button class="btn btn-danger btn-sm" onclick="todoApp.deleteTask(${t.id})">
+                <i class="fas fa-trash"></i> Delete
+              </button>
+            </div>
+          </div>`
+        ).join("");
+      }
+
+      updateStats() {
+        const total = this.tasks.length;
+        const completed = this.tasks.filter((t) => t.completed).length;
+        const pending = total - completed;
+
+        document.getElementById("totalTasks").textContent = total;
+        document.getElementById("completedTasks").textContent = completed;
+        document.getElementById("pendingTasks").textContent = pending;
+      }
+    }
+
+    // Initialize app
+    const todoApp = new TodoApp();
+  </script>
+</body>
+</html>
